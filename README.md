@@ -613,87 +613,6 @@ systemctl list-timers --all '*certbot*'
 
 Open `https://YOUR_DROPLET_IP` using your public IP.
 
-### 7.6 Verification and Troubleshooting
-
-#### Check Service Status
-
-```bash
-docker node ls
-docker service ls
-docker service ps badminton_ranked_app
-docker service ps badminton_ranked_db
-```
-
-#### Check Application and Database Logs
-
-```bash
-docker service logs --tail 50 badminton_ranked_app
-docker service logs --tail 50 badminton_ranked_db
-```
-
-#### Verify Nginx and HTTPS
-
-```bash
-sudo nginx -t
-systemctl is-active nginx
-```
-
-Check the application and database health endpoints:
-
-```bash
-curl https://YOUR_DROPLET_IP/health
-curl https://YOUR_DROPLET_IP/db-health
-```
-
-Check HTTP redirection:
-
-```bash
-curl -I http://YOUR_DROPLET_IP
-```
-
-The HTTP endpoint should return a 308 Permanent Redirect to HTTPS.
-
-#### Check Certificate Renewal
-
-```bash
-sudo /snap/bin/certbot certificates
-systemctl list-timers --all '*certbot*'
-```
-
-The HTTPS certificate must remain valid throughout the grading period.
-
-#### Deployment Verification Results
-
-On November 27, 2026, we inspected the deployed cloud environment and confirmed the following:
-
-| Verification | Observed Result |
-|---|---|
-| Swarm cluster | Both nodes were Ready and Active |
-| Application replication | 2/2 replicas running |
-| Database service | 1/1 replica running |
-| Application placement | One replica on each node |
-| Database placement | Running on badminton-manager |
-| Persistent storage | 10 GB ext4 volume mounted |
-| Docker Secrets | All four required secrets present |
-| Nginx configuration | Configuration test successful |
-| Nginx service | Active |
-| Application health | Status OK |
-| Database health | Status OK |
-| HTTP redirection | 308 Permanent Redirect |
-| HTTPS certificate | Valid at the time of inspection |
-| Certificate renewal | Renewal timer scheduled |
-| Certificate renewal dry run | Successful |
-
-On November 29, 2026 (UTC), the certificate renewal dry run succeeded. The automatic renewal timer is active, but production certificate renewal has not yet been verified.
-
-### 7.7 Deployment Credentials
-
-Sensitive deployment credentials are not included in the public source code.
-
-Local development uses environment variables, while the cloud deployment uses Docker Swarm Secrets.
-
-Credentials sent to TA.
-
 ## 8. Deployment Information
 
 - Live Application: https://143.110.209.50
@@ -703,7 +622,19 @@ Credentials sent to TA.
 
 The application is deployed on DigitalOcean using Docker Swarm and Nginx with HTTPS.
 
-The deployment will remain online throughout the grading period.
+The deployment will remain online throughout the grading period. The credentials required for testing the currently deployed application and administrator features are sent to TA.
+
+## 9. AI Assistance & Verification
+
+We used Codex throughout the project to help us make design decisions, write code snippets, and debug issues. One area where it helped was deciding how to keep players signed in after they refreshed the page. A player might refresh the lobby while waiting for a match, or their phone might go into sleep mode while they are playing. When they return to the site to submit their score, we wanted them to be able to pick up where they left off without entering their email and password again.
+
+We used Codex to compare a few ways of handling this. Keeping the player’s login state in a JavaScript variable was simple, but refreshing the page would clear it. Browser storage was another option. Both sessionStorage and localStorage survive a refresh, but storing a session token there would require our frontend code to read it and attach it to requests. We chose an HttpOnly cookie because the browser can send it with requests to our application automatically, while JavaScript on the page cannot read the token. This also meant the lobby, leaderboard, and match history could use the same sign-in flow.
+
+One mistake in the AI output was the suggested 24-hour session lifetime. A full day would have solved the immediate problem of staying signed in after a refresh, but it was longer than our use case called for. For example, a player who signed in on a borrowed device for an evening game could still have an active session there the following afternoon. We chose eight hours because that covers a drop-in session and gives players enough time to look at leaderboard rankings after the drop-in session. We applied that limit to both the browser cookie and the session record in PostgreSQL. This way, the backend also enforces the cutoff when it receives a request.
+
+We verified the sign-in flow locally by deploying the application and PostgreSQL with Docker Compose and opening the site at localhost:3000. We signed in with a player account, refreshed the page, and checked that the application still recognized the player. Refreshing was important because a successful sign-in alone only showed that the server accepted the credentials. Reloading the page also exercised the code that restores the player’s session after the browser clears the page’s JavaScript state.
+
+We then compared the generated code with documentation on session cookies. We traced how the server sets the cookie at sign-in, stores a hash of the token in PostgreSQL, and checks the token and its expiration on later requests. The browser test confirmed the behavior players would see. Reading the code let us check details that a quick refresh could not establish, including the HttpOnly setting and whether the cookie and database record used the same eight-hour lifetime. See first example in ai-session.md for the original suggestion.
 
 ## 10. Individual Contributions
 
