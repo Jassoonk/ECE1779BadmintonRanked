@@ -691,7 +691,7 @@ Sensitive deployment credentials are not included in the public source code.
 
 Local development uses environment variables, while the cloud deployment uses Docker Swarm Secrets.
 
-The credentials required for grading will be provided separately to the teaching assistant according to the course submission instructions.
+Credentials sent to TA.
 
 ## 8. Deployment Information
 
