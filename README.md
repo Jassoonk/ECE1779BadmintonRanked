@@ -785,3 +785,7 @@ Throughout the project, we used separate GitHub branches and pull requests to co
 We built a ranked badminton matchmaking application using the cloud computing concepts learned in ECE1779.
 
 Future improvements would focus on matchmaking waiting times, database availability, and deployment configuration.
+
+## Video Demo
+
+[Watch the Badminton Ranked Video Demo](https://youtu.be/8PRmJujwhzA)
