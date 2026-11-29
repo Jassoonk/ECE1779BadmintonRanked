@@ -749,9 +749,111 @@ The application is deployed on DigitalOcean using a two-node Docker Swarm cluste
 - Application Health: [https://143.110.209.50/health](https://143.110.209.50/health)
 - Database Health: [https://143.110.209.50/db-health](https://143.110.209.50/db-health)
 
+
+
+## 10. Individual Contributions
+
+The project was developed collaboratively by Molin Li and Jason Wei. While the initial responsibilities were defined in the project proposal, some tasks were adjusted during development based on implementation needs and technical challenges.
+
+### Molin Li (MolinLi424)
+
+Molin primarily contributed to backend development, database implementation, matchmaking functionality, system monitoring, and project documentation.
+
+- Set up the PostgreSQL database and implemented the player registration API (PR #3 and #4).
+- Developed the ranked matchmaking functionality and queue management logic (PR #8).
+- Implemented doubles score submission, confirmation workflow, and score correction functionality (PR #12).
+- Developed the match history feature to display completed matches and player rating changes (commit 4b6422c).
+- Integrated the DigitalOcean Monitoring API into the application and added resource usage metrics and real-time queue length monitoring to the admin dashboard (PR #23).
+- Corrected the Docker Swarm monitoring secret configuration and improved code documentation (PR #24).
+- Prepared the main sections of the final report, including technical architecture, application features, user instructions, development procedures, and cloud deployment documentation (PR #25).
+- Participated in system integration, deployment verification, and technical demonstration preparation.
+
+### Jason Wei (Jassoonk)
+
+Jason primarily contributed to frontend development, authentication, administrative functionality, security enhancements, and cloud infrastructure deployment.
+
+- Initialized the project repository and developed the initial frontend structure and backend integration (PR #1 and #2).
+- Implemented the player registration interface, starting rank selection, and player sign-in functionality (PR #5 and #7).
+- Developed the admin dashboard, application and database health checks, and player rating management features (PR #9 and #13).
+- Improved polling frequency, implemented lobby invite code verification, and contributed to code documentation (PR #10 and #11).
+- Improved the score submission interface and overall user experience (PR #15).
+- Added current match and score submission information to the admin dashboard (PR #16).
+- Adapted administrator authentication for a multi-replica environment and moved sensitive configuration outside the application source code (PR #17).
+- Integrated the match history page into the main user interface (PR #19).
+- Configured Nginx reverse proxy, HTTPS, and certificate management using Certbot (PR #20 and #21).
+- Implemented the two-node Docker Swarm deployment with application replication, persistent storage, and file-based Docker Secrets (PR #22).
+
+### Shared Contributions
+
+Both team members contributed to project planning, frontend-backend integration, technical discussions, debugging, code reviews, testing, and presentation preparation.
+
+The team worked through GitHub branches and pull requests to integrate individual contributions into the main branch.
+
+The individual contributions listed above are supported by the repository's commit history and pull requests.
+
 The deployment runs two application replicas and one PostgreSQL replica across a manager and a worker node. PostgreSQL data is stored on a 10 GB DigitalOcean Block Storage Volume attached to the manager node.
 
 Public traffic is served through Nginx over HTTPS. The credentials required for testing the application and administrator features are provided separately according to the course submission instructions.
 
 The deployment will remain online throughout the grading period.
 
+## 11. Lessons Learned and Concluding Remarks
+
+### Lessons Learned
+
+#### Containerization and Persistent Storage
+
+Through this project, we gained practical experience with Docker and Docker Compose. We learned how to package an application and its dependencies into a consistent environment and manage multiple services together.
+
+We also learned that containers and persistent storage have different lifecycles. Using a Docker named volume locally and DigitalOcean Block Storage in the cloud allows PostgreSQL data to remain independent of the database container.
+
+#### Distributed Systems and Orchestration
+
+Deploying the application using Docker Swarm helped us understand service replication, load balancing, placement constraints, and container recovery.
+
+We learned that running multiple application replicas requires careful management of shared state. Storing user sessions, queue information, and match records in PostgreSQL allows different replicas to handle requests consistently.
+
+Database transactions, advisory locks, and database constraints also helped us understand how concurrent requests can affect data consistency.
+
+#### Technical Trade-offs
+
+Our original proposal included WebSockets for real-time communication. During development, we chose HTTP polling instead because it was simpler to implement and sufficient for the expected number of users.
+
+This decision helped us understand that a more complex technology is not always a better solution. Technical decisions should consider application requirements, development time, scalability, and maintenance costs.
+
+#### Security and Secret Management
+
+We gained experience with password hashing, session-based authentication, authorization middleware, HTTPS, and Docker Swarm Secrets.
+
+We also learned the importance of granting credentials only to the services that require them. For example, the DigitalOcean API token is provided to the application service rather than the database service because the backend is responsible for retrieving monitoring data.
+
+#### Monitoring and Troubleshooting
+
+Integrating DigitalOcean resource metrics and separate application and database health endpoints helped us understand how monitoring supports system maintenance and troubleshooting.
+
+We learned that a running container does not necessarily mean that every application function is working correctly. Configuration inspection, logs, health checks, and functional testing provide different types of evidence about system behavior.
+
+#### Team Collaboration
+
+Working with GitHub branches, pull requests, and code reviews helped us coordinate development and integrate individual contributions. Separating features into different branches reduced the risk of interfering with each other's work.
+
+### Limitations and Future Improvements
+
+Although the application implements the main features required for our intended badminton group, several limitations remain:
+
+- The single PostgreSQL instance remains a potential single point of failure.
+- HTTP polling introduces repeated requests and a short delay in receiving updates.
+- The fixed matchmaking rating threshold may result in longer waiting times when few players are available.
+- The shared database advisory lock simplifies concurrency control but may limit scalability under heavier workloads.
+- The monitoring configuration currently uses hardcoded Droplet IDs, which must be updated when deploying to a different environment.
+- Further load testing and security testing would be necessary before using the application on a larger scale.
+
+Future improvements could include adaptive matchmaking thresholds, more flexible monitoring configuration, improved database availability, and more efficient real-time communication.
+
+### Concluding Remarks
+
+Badminton Ranked brings the ranked matchmaking experience of multiplayer video games into a weekly recreational badminton group. The application integrates player authentication, doubles matchmaking, score confirmation, player ratings, and administrative tools within a cloud-based system.
+
+By implementing containerization, persistent storage, orchestration, monitoring, real-time updates, and security enhancements, we gained practical experience applying the cloud computing concepts introduced in ECE1779.
+
+The project demonstrates how a relatively simple application can use cloud technologies to address a real-world problem while balancing functionality, reliability, security, and development complexity.
