@@ -36,8 +36,6 @@ The project focuses on a single badminton group rather than a universal rating s
 
 ## 4. Technical Stack
 
-We selected technologies that meet the cloud computing requirements while keeping the application simple to develop, deploy, and maintain.
-
 | Component | Technology | Purpose |
 |---|---|---|
 | Frontend | HTML5, CSS, Bootstrap 5.3.9, Vanilla JavaScript | Provides the player interface, leaderboard, match history, and admin dashboard. |
@@ -56,13 +54,11 @@ We selected technologies that meet the cloud computing requirements while keepin
 | Monitoring | DigitalOcean Monitoring API and Health Endpoints | Provides server resource metrics, application health, and database health information. |
 | Version Control | Git and GitHub | Supports team collaboration, code reviews, and version management. |
 
-We chose plain HTML, CSS, and JavaScript instead of a frontend framework to reduce development complexity. The frontend assets are served by the Express backend, allowing both components to run within a single application container.
+We used HTML, CSS, JavaScript, and Bootstrap for the frontend. Express serves both the frontend files and the API.
 
-Docker Compose is used for local development, while Docker Swarm manages the cloud deployment. Two application replicas share a single PostgreSQL database, with persistent storage attached to the designated database node.
+Docker Compose is used for local development, while Docker Swarm is used for cloud deployment.
 
-Compared with our original proposal, we replaced the planned WebSocket-based communication with HTTP polling. This simplified the implementation while still allowing automatic updates. Queue length and current matches are refreshed every two seconds on the admin dashboard, while resource metrics are refreshed every 60 seconds to avoid unnecessary API requests.
-
-This technical stack focuses on meeting the project requirements without introducing unnecessary services or infrastructure.
+We initially planned to use Socket.IO but switched to HTTP polling during development.
 
 ## 5. Features
 
@@ -116,7 +112,7 @@ Players can view the 10 most recent completed matches, including the team member
 
 #### Admin Dashboard
 
-The admin dashboard provides tools for managing the application and monitoring the system. Administrators can:
+Administrators can:
 
 - View the current queue length and unfinished matches.
 - View and modify player ratings.
@@ -169,8 +165,6 @@ Match and player records are also locked using SELECT FOR UPDATE during result c
 
 A partial unique index prevents a player from belonging to more than one unfinished match. Match status validation also prevents completed matches from updating player ratings again.
 
-These mechanisms provide both application-level and database-level protection against conflicting operations.
-
 The shared advisory lock simplifies concurrency control but limits the number of critical lobby operations that can execute simultaneously. This is an acceptable trade-off for our small weekly badminton group.
 
 #### Monitoring and Observability
@@ -188,8 +182,6 @@ The backend retrieves the most recent 10 minutes of monitoring data and processe
 
 Resource metrics are refreshed every 60 seconds, while the current queue length and unfinished matches are refreshed every two seconds.
 
-Application logs and error messages provide additional information for troubleshooting.
-
 #### Real-Time Functionality
 
 Instead of the WebSocket-based communication proposed initially, the final application uses HTTP polling to provide near-real-time updates.
@@ -205,8 +197,6 @@ The player interface also prevents overlapping refresh requests and preserves sc
 Polling was selected because it is simpler to implement across multiple application replicas and does not require a separate WebSocket communication infrastructure. Its main limitations are repeated HTTP requests and a short delay between a state change and the next refresh.
 
 #### Security Enhancements
-
-Several security measures are implemented to protect player accounts, administrative operations, and deployment credentials.
 
 Player passwords are processed using scrypt with a randomly generated salt. The derived password keys and salts are stored instead of plaintext player passwords.
 
@@ -246,7 +236,9 @@ These measures provide basic security for the intended small-group application, 
 Players can choose between two queue modes:
 
 - Solo Queue: Join individually and wait for the system to match you with three other players.
-- Duo Queue: Select an online teammate and send an invitation. Once the teammate accepts, both players enter the queue together. To test matchmaking, use four registered player accounts in separate browser sessions.
+- Duo Queue: Select an online teammate and send an invitation. Both players must verify the lobby invite code before the duo can enter the queue.
+
+To test matchmaking, use four registered player accounts in separate browser sessions with similar ratings.
 
 Players can click Cancel Queue to leave the queue before a match is created.
 
@@ -507,6 +499,7 @@ The database service bind-mounts this directory to /var/lib/postgresql/data insi
 The volume should remain mounted across host restarts.
 
 #### Step 4: Configure Monitoring
+Clone the repository on both nodes and ensure that both use the same source code revision.
 
 The monitoring backend retrieves metrics for the manager and worker Droplets using their DigitalOcean Droplet IDs.
 
@@ -515,8 +508,6 @@ For a new deployment, update the two Droplet IDs in the /admin/monitoring route 
 DigitalOcean Monitoring must be enabled on both Droplets, and the API token must have the required monitoring permissions.
 
 #### Step 5: Prepare the Application Image
-
-Clone the repository on both nodes and ensure that both use the same source code revision.
 
 From the repository root on each node, build the application image:
 
@@ -749,13 +740,13 @@ The application is deployed on DigitalOcean using a two-node Docker Swarm cluste
 
 The deployment runs two application replicas and one PostgreSQL replica across a manager and a worker node. PostgreSQL data is stored on a 10 GB DigitalOcean Block Storage Volume attached to the manager node.
 
-Public traffic is served through Nginx over HTTPS. The credentials required for testing the application and administrator features are provided separately according to the course submission instructions.
+Public traffic is served through Nginx over HTTPS. Public traffic is served through Nginx over HTTPS.
 
 The deployment will remain online throughout the grading period.
 
 ## 10. Individual Contributions
 
-The project was developed collaboratively by Molin Li and Jason Wei. While the initial responsibilities were defined in the project proposal, some tasks were adjusted during development based on implementation needs and technical challenges.
+Our original plan was for Molin to focus on the backend and database, and for Jason to focus on the frontend and deployment. During development, Molin also worked on monitoring and the final report.
 
 ### Molin Li (MolinLi424)
 
@@ -774,7 +765,7 @@ Molin primarily contributed to backend development, database implementation, mat
 
 Jason primarily contributed to frontend development, authentication, administrative functionality, security enhancements, and cloud infrastructure deployment.
 
-- Initialized the project repository and developed the initial frontend structure and backend integration (PR #1 and #2).
+- Set up the initial project, created the first frontend page, and tested GitHub branch protection rules (commit b8a3d1c and PRs #1 and #2).
 - Implemented the player registration interface, starting rank selection, and player sign-in functionality (PR #5 and #7).
 - Developed the admin dashboard, application and database health checks, and player rating management features (PR #9 and #13).
 - Improved polling frequency, implemented lobby invite code verification, and contributed to code documentation (PR #10 and #11).
@@ -790,8 +781,6 @@ Jason primarily contributed to frontend development, authentication, administrat
 Both team members contributed to project planning, frontend-backend integration, technical discussions, debugging, code reviews, testing, and presentation preparation.
 
 The team worked through GitHub branches and pull requests to integrate individual contributions into the main branch.
-
-The individual contributions listed above are supported by the repository's commit history and pull requests.
 
 ## 11. Lessons Learned and Concluding Remarks
 
