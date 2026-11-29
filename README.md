@@ -682,8 +682,9 @@ On November 27, 2026, we inspected the deployed cloud environment and confirmed 
 | HTTP redirection | 308 Permanent Redirect |
 | HTTPS certificate | Valid at the time of inspection |
 | Certificate renewal | Renewal timer scheduled |
+| Certificate renewal dry run | Successful |
 
-These checks confirm the deployment configuration and its operational status at the time of inspection. They do not by themselves establish performance, full fault tolerance, or successful certificate renewal.
+On November 29, 2026 (UTC), the certificate renewal dry run succeeded. The automatic renewal timer is active, but production certificate renewal has not yet been verified.
 
 ### 7.7 Deployment Credentials
 
