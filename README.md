@@ -7,36 +7,28 @@ Badminton Ranked is a cloud-based web application for doubles matchmaking, score
 | Name | Student Number | Email |
 |---|---|---|
 | Molin Li | 1013212060 | molin.li@mail.utoronto.ca |
-| Jason Wei | TBD | TBD |
+| Jason Wei | 1007064588 | qiancan.wei@mail.utoronto.ca |
 
 ## 2. Motivation
 
-Our project was inspired by a weekly badminton drop-in group where players usually form teams based on who is available. Without a regular organizer, random pairings often lead to uneven matches, making games less competitive and enjoyable. Players also have no consistent way to record match results or track their improvement over time.
+Jason regularly participates in a weekly badminton drop-in group. Players usually form teams based on who is available, which often leads to matches with large skill differences. There is also no consistent way to record match results or track individual improvement.
 
-We wanted to bring the ranked matchmaking experience of competitive multiplayer video games into recreational badminton. By using player ratings and automatic matchmaking, our application helps members find more balanced doubles games while maintaining the flexibility of drop-in sessions.
-
-The shared matchmaking queue, match records, and player ratings also make this project a suitable application for exploring cloud computing, persistent storage, orchestration, and concurrent user interactions.
+Since both of us enjoy competitive multiplayer games, we wanted to introduce a similar ranked matchmaking system to badminton. Players could find more balanced matches, receive ratings based on their results, and track their progress without needing someone to organize every game.
 
 ## 3. Objectives
 
-The main objective of this project was to develop a self-service ranked matchmaking application for a weekly badminton group.
+Our goal was to build a self-service ranked matchmaking application for a weekly badminton group.
 
-Our specific objectives were to:
+- Support player authentication and invite-code-based lobby access.
+- Provide balanced 2v2 matchmaking through solo and duo queues.
+- Support score submission, confirmation, and correction.
+- Maintain player ratings, leaderboards, and match history.
+- Provide near-real-time updates through HTTP polling.
+- Implement containerization, persistent storage, Docker Swarm orchestration, monitoring, and security.
 
-- Provide secure player registration, authentication, and invite-code-based lobby access.
-- Support solo and duo queues for balanced 2v2 matchmaking.
-- Allow players to submit, confirm, and correct match scores.
-- Update player ratings, leaderboards, and match history based on confirmed results.
-- Provide automatic updates without requiring users to manually refresh the page.
-- Maintain persistent application data across container restarts and redeployments.
-- Deploy a containerized application on DigitalOcean using Docker Swarm with multiple application replicas.
-- Provide system monitoring and administrative tools.
-
-The project focuses on a single badminton group rather than a universal rating system or a multi-club platform.
+The application is designed for a single badminton group.
 
 ## 4. Technical Stack
-
-We selected technologies that meet the cloud computing requirements while keeping the application simple to develop, deploy, and maintain.
 
 | Component | Technology | Purpose |
 |---|---|---|
@@ -55,14 +47,6 @@ We selected technologies that meet the cloud computing requirements while keepin
 | Real-Time Updates | HTTP Polling and Fetch API | Updates application information without requiring manual page refreshes. |
 | Monitoring | DigitalOcean Monitoring API and Health Endpoints | Provides server resource metrics, application health, and database health information. |
 | Version Control | Git and GitHub | Supports team collaboration, code reviews, and version management. |
-
-We chose plain HTML, CSS, and JavaScript instead of a frontend framework to reduce development complexity. The frontend assets are served by the Express backend, allowing both components to run within a single application container.
-
-Docker Compose is used for local development, while Docker Swarm manages the cloud deployment. Two application replicas share a single PostgreSQL database, with persistent storage attached to the designated database node.
-
-Compared with our original proposal, we replaced the planned WebSocket-based communication with HTTP polling. This simplified the implementation while still allowing automatic updates. Queue length and current matches are refreshed every two seconds on the admin dashboard, while resource metrics are refreshed every 60 seconds to avoid unnecessary API requests.
-
-This technical stack focuses on meeting the project requirements without introducing unnecessary services or infrastructure.
 
 ## 5. Features
 
@@ -108,7 +92,7 @@ R_new = R_old + 32(S - E)
 
 Here, S is 1 for a win and 0 for a loss. The updated rating is rounded to an integer and cannot fall below zero.
 
-Ratings are updated only after score confirmation. The leaderboard displays players in descending order of their current ratings.
+Match-based rating updates occur only after score confirmation. Administrators can also manually adjust player ratings through the admin dashboard. The leaderboard displays players in descending order of their current ratings.
 
 #### Match History
 
@@ -116,7 +100,7 @@ Players can view the 10 most recent completed matches, including the team member
 
 #### Admin Dashboard
 
-The admin dashboard provides tools for managing the application and monitoring the system. Administrators can:
+Administrators can:
 
 - View the current queue length and unfinished matches.
 - View and modify player ratings.
@@ -131,98 +115,72 @@ Administrative operations require a valid admin session token.
 
 #### Containerization
 
-The application uses Docker to package the Node.js backend, production dependencies, and frontend assets into a single container image.
+The Node.js backend and frontend assets are packaged into a single Docker image using `node:24-alpine`. Dependencies are installed with `npm ci --omit=dev`, and the application runs as a non-root user.
 
-The Dockerfile uses the Node.js 24 Alpine base image and installs dependencies through npm ci using the package lockfile. The application runs as a non-root user to reduce unnecessary privileges.
-
-PostgreSQL runs in a separate container using the PostgreSQL 17 Alpine image.
-
-For local development, Docker Compose manages both services. The application connects to PostgreSQL through the service name db. A database readiness check prevents the application from starting before PostgreSQL is ready.
+Docker Compose manages the app and PostgreSQL 17 containers locally. The app connects to PostgreSQL through the service name `db` and starts after the database readiness check passes.
 
 #### Stateful Persistence
 
-PostgreSQL stores player accounts, sessions, invitations, queue entries, match results, and rating history.
+PostgreSQL stores player accounts, sessions, queue entries, invitations, match results, and rating history.
 
-In the local environment, database files are stored in a Docker named volume. In the cloud environment, the database data directory is bind-mounted to a DigitalOcean Block Storage Volume.
+Local development uses the `postgres_data` named volume. Cloud deployment uses a bind mount backed by DigitalOcean Block Storage. Both preserve database records across container recreation as long as the underlying storage is retained.
 
-This separates persistent data from the database container lifecycle. Database records can therefore be retained when the container is recreated, provided that the underlying storage remains available.
-
-The same database initialization script is used for both local development and cloud deployment.
+Both environments use `database/init.sql` to initialize the database.
 
 #### Orchestration and Replication
 
-The cloud deployment uses Docker Swarm with two DigitalOcean Droplets: one manager and one worker.
+Docker Swarm manages two DigitalOcean Droplets: one manager and one worker. The app service runs two replicas, with a maximum of one replica per node. Swarm's ingress routing mesh distributes requests across the replicas.
 
-The application service is configured with two replicas, with a maximum of one replica per node. Swarm's ingress routing mesh distributes incoming requests across the available application replicas.
+Both replicas share PostgreSQL, including player and admin sessions, so sticky sessions are unnecessary.
 
-Both replicas connect to the same PostgreSQL service. Player and admin sessions are stored in PostgreSQL rather than application memory, allowing requests to be handled by different replicas without requiring sticky sessions.
-
-The PostgreSQL service runs as a single replica with a placement constraint that keeps it on the manager node, where the persistent storage is mounted.
-
-Application replication improves availability during individual application container failures. However, the single PostgreSQL instance and manager-hosted infrastructure remain potential single points of failure.
+PostgreSQL runs as a single replica on the manager node, where the persistent volume is mounted. Application replication improves availability, but the database and manager node remain potential single points of failure.
 
 #### Data Consistency and Concurrency Control
 
-Multiple application replicas may receive matchmaking or score confirmation requests simultaneously. To maintain consistent shared state, the backend uses PostgreSQL transactions and transaction-level advisory locks to serialize critical lobby operations.
+The backend uses PostgreSQL transactions and `pg_advisory_xact_lock()` to serialize critical lobby operations across application replicas.
 
-Match and player records are also locked using SELECT FOR UPDATE during result confirmation. Changes are committed together, and failed operations are rolled back.
+During score confirmation, `SELECT FOR UPDATE` locks the relevant match and player records. Failed transactions are rolled back.
 
-A partial unique index prevents a player from belonging to more than one unfinished match. Match status validation also prevents completed matches from updating player ratings again.
+A partial unique index prevents players from joining multiple unfinished matches, while match status validation prevents duplicate rating updates.
 
-These mechanisms provide both application-level and database-level protection against conflicting operations.
-
-The shared advisory lock simplifies concurrency control but limits the number of critical lobby operations that can execute simultaneously. This is an acceptable trade-off for our small weekly badminton group.
+The shared advisory lock simplifies concurrency control but limits scalability under heavier workloads.
 
 #### Monitoring and Observability
 
-The application provides two separate health endpoints:
+The application provides two health endpoints:
 
-- /health checks whether the application server is responding.
-- /db-health checks whether PostgreSQL can execute a database query.
+- `/health`: checks application availability.
+- `/db-health`: verifies PostgreSQL connectivity through a SQL query.
 
-Docker Swarm uses the application health endpoint to monitor application containers.
+Docker Swarm uses `/health` to monitor application containers.
 
-The admin dashboard retrieves resource metrics for both the manager and worker Droplets through the DigitalOcean Monitoring API. The displayed metrics include CPU usage, memory usage, root filesystem disk usage, and inbound and outbound network traffic.
+The admin dashboard displays CPU, memory, root filesystem disk usage, and inbound/outbound network traffic for both Droplets.
 
-The backend retrieves the most recent 10 minutes of monitoring data and processes the latest available values. Multiple metric requests are performed in parallel.
+The backend uses `monitoring.js` to retrieve the last 10 minutes of DigitalOcean monitoring data through parallel API requests and process the latest available values.
 
-Resource metrics are refreshed every 60 seconds, while the current queue length and unfinished matches are refreshed every two seconds.
-
-Application logs and error messages provide additional information for troubleshooting.
+The dashboard requests resource metrics every 60 seconds and refreshes queue length and current matches every two seconds. Metric freshness depends on DigitalOcean's available data.
 
 #### Real-Time Functionality
 
-Instead of the WebSocket-based communication proposed initially, the final application uses HTTP polling to provide near-real-time updates.
+We replaced the proposed WebSocket implementation with HTTP polling.
 
-The player interface sends requests every two seconds when no user action is in progress. A presence heartbeat updates the player's online status, followed by a request for the latest invitation, queue, and match state.
+The frontend sends a presence heartbeat and requests the latest lobby state every two seconds when no user action is in progress. The backend queries PostgreSQL and returns the current invitations, queue, and match information.
 
-The backend queries PostgreSQL and returns the current information. The frontend updates the relevant page elements without requiring a manual refresh.
+The frontend updates the interface without a page refresh, prevents overlapping polling requests, and preserves score input. When a match is completed, the player's rating and leaderboard are refreshed automatically.
 
-When the player's match is completed, the frontend automatically reloads the leaderboard and the player's displayed rating.
-
-The player interface also prevents overlapping refresh requests and preserves score input while polling.
-
-Polling was selected because it is simpler to implement across multiple application replicas and does not require a separate WebSocket communication infrastructure. Its main limitations are repeated HTTP requests and a short delay between a state change and the next refresh.
+Polling simplifies multi-replica communication but generates repeated requests and introduces a short update delay.
 
 #### Security Enhancements
 
-Several security measures are implemented to protect player accounts, administrative operations, and deployment credentials.
+- **Password hashing:** Player passwords are processed using scrypt with randomly generated salts.
+- **Session management:** Player and admin session token hashes are stored in PostgreSQL with an eight-hour expiration.
+- **Authentication and authorization:** Players use HttpOnly and SameSite cookies, with Secure enabled in production. Admin requests use bearer tokens verified by middleware.
+- **Lobby access:** Players must verify a six-digit invite code before joining the queue.
+- **Docker Secrets:** Swarm provides the database password, admin password, initial invite code, and DigitalOcean API token to the required services. The initial invite code is stored in `lobby_settings` during database initialization.
+- **HTTPS:** Nginx terminates HTTPS using a Let's Encrypt certificate managed by Certbot and redirects HTTP requests to HTTPS.
+- **Firewall:** Public access to port 3000 must be restricted so that external traffic goes through Nginx.
 
-Player passwords are processed using scrypt with a randomly generated salt. The derived password keys and salts are stored instead of plaintext player passwords.
-
-Player and admin sessions use randomly generated tokens with an eight-hour expiration. Only SHA-256 token hashes are stored in PostgreSQL.
-
-Player sessions use HttpOnly cookies with SameSite protection. Secure cookies are enabled in the production environment. Admin requests use bearer tokens, which are verified by authorization middleware.
-
-The matchmaking lobby requires a valid six-digit invite code. The verification status is stored with the player's session.
-
-Sensitive deployment credentials are supplied through Docker Swarm Secrets, including the database password, admin password, initial invite code, and DigitalOcean API token.
-
-Nginx acts as a reverse proxy and terminates HTTPS connections using a Let's Encrypt certificate managed by Certbot. HTTP requests are redirected to HTTPS, and application traffic is forwarded to the Swarm-published application port.
-
-The Swarm configuration also requires public access to port 3000 to be restricted through the DigitalOcean firewall so that external application traffic uses HTTPS.
-
-These measures provide basic security for the intended small-group application, although the system has not undergone a comprehensive security audit.
+The application has not undergone a comprehensive security audit.
 
 ## 6. User Guide
 
@@ -246,15 +204,15 @@ These measures provide basic security for the intended small-group application, 
 Players can choose between two queue modes:
 
 - Solo Queue: Join individually and wait for the system to match you with three other players.
-- Duo Queue: Select an online teammate and send an invitation. Once the teammate accepts, both players enter the queue together.
+- Duo Queue: Select an online teammate and send an invitation. Both players must verify the lobby invite code before the duo can enter the queue.
+
+To test matchmaking, use four registered player accounts in separate browser sessions with similar ratings.
 
 Players can click Cancel Queue to leave the queue before a match is created.
 
 #### Step 4: Play the Match
 
-Once a suitable match is found, the application displays both teams and their player ratings.
-
-Players can then find an available court and play the badminton match. The match information is updated automatically without manually refreshing the page.
+Once matched, check the displayed teams and play the badminton match.
 
 #### Step 5: Submit and Confirm the Score
 
@@ -268,11 +226,22 @@ Player ratings are updated only after the result is confirmed.
 
 #### Step 6: View Rankings and Match History
 
-The leaderboard displays players in descending order of their current ratings.
+The leaderboard and the player's rating update after match completion.
 
-After a match is completed, the participating player's interface automatically refreshes the leaderboard and their displayed rating.
+Click Match History to view the 10 most recent completed matches and rating changes.
 
-Click Match History to view the 10 most recent completed matches, including scores, team members, and rating changes.
+#### Testing with Multiple Players
+
+To test the complete matchmaking workflow:
+
+1. Register four test player accounts with similar starting ratings.
+2. Sign in to each account using a separate browser session.
+3. Verify the lobby invite code for all four players.
+4. Join the solo or duo queue to create a doubles match.
+5. Submit a score and confirm it using an opposing player's account.
+6. Check the updated ratings, leaderboard, and match history.
+
+Separate devices, browsers, browser profiles, or private browsing sessions can be used to maintain independent player sessions.
 
 ### 6.2 Administrator Guide
 
@@ -286,8 +255,6 @@ The administrator dashboard can be accessed by adding /admin to the application 
 6. Configure the six-digit lobby invite code before any player accounts are registered.
 
 The administrator can also reset all player accounts and associated match data using the player deletion function. This operation is permanent and should only be used when a complete reset is required.
-
-The queue length and current match information are automatically refreshed every two seconds. Cloud resource metrics are refreshed every 60 seconds.
 
 ## 7. Development Guide
 
@@ -311,11 +278,9 @@ Cloud deployment additionally requires two DigitalOcean Droplets, Docker Swarm, 
 Clone this repository and navigate to its root directory.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Jassoonk/ECE1779BadmintonRanked.git
 cd ECE1779BadmintonRanked
 ```
-
-Replace `<repository-url>` with the GitHub repository URL.
 
 #### Configure Environment Variables
 
@@ -341,8 +306,6 @@ With Docker running, execute:
 ```bash
 docker compose up -d --build --wait
 ```
-
-Docker Compose builds the application image, starts PostgreSQL, and waits for the database readiness check before starting the application.
 
 The database schema is initialized automatically from `database/init.sql` when the database volume is empty.
 
@@ -434,8 +397,6 @@ The production environment is deployed on DigitalOcean using a two-node Docker S
 | Public HTTP Port | 80 |
 | Public HTTPS Port | 443 |
 
-The manager and worker nodes communicate through the Swarm network. The PostgreSQL service is restricted to the manager node, where the persistent storage is attached.
-
 ### 7.4 Docker Swarm Deployment
 
 The following steps describe how to reproduce the cloud deployment on a new environment.
@@ -508,9 +469,16 @@ The database service bind-mounts this directory to /var/lib/postgresql/data insi
 
 The volume should remain mounted across host restarts.
 
-#### Step 4: Prepare the Application Image
-
+#### Step 4: Configure Monitoring
 Clone the repository on both nodes and ensure that both use the same source code revision.
+
+The monitoring backend retrieves metrics for the manager and worker Droplets using their DigitalOcean Droplet IDs.
+
+For a new deployment, update the two Droplet IDs in the /admin/monitoring route in app.js before building the application image on both nodes.
+
+DigitalOcean Monitoring must be enabled on both Droplets, and the API token must have the required monitoring permissions.
+
+#### Step 5: Prepare the Application Image
 
 From the repository root on each node, build the application image:
 
@@ -526,7 +494,7 @@ docker image ls badminton-ranked
 
 For this small two-node cluster, the application image can be built locally on both nodes without requiring a separate container registry.
 
-#### Step 5: Create Docker Secrets
+#### Step 6: Create Docker Secrets
 
 The Swarm deployment requires four external secrets:
 
@@ -558,14 +526,6 @@ docker secret ls
 
 These commands are intended for a new deployment. Existing secrets do not need to be recreated.
 
-#### Step 6: Configure Monitoring
-
-The monitoring backend retrieves metrics for the manager and worker Droplets using their DigitalOcean Droplet IDs.
-
-For a new deployment, update the two Droplet IDs in the /admin/monitoring route in app.js before building the application image on both nodes.
-
-DigitalOcean Monitoring must be enabled on both Droplets, and the API token must have the required monitoring permissions.
-
 #### Step 7: Deploy the Stack
 
 On the manager node, navigate to the repository root and configure the deployment variables:
@@ -580,10 +540,6 @@ Deploy the application:
 ```bash
 docker stack deploy --resolve-image never -c stack.yaml badminton_ranked
 ```
-
-The stack configuration creates two application replicas and one PostgreSQL replica.
-
-The application replicas are distributed across the manager and worker nodes, while PostgreSQL remains on the manager node.
 
 #### Step 8: Verify the Deployment
 
@@ -611,9 +567,6 @@ Verify the database storage configuration:
 ```bash
 docker service inspect badminton_ranked_db --format '{{json .Spec.TaskTemplate.ContainerSpec.Mounts}}'
 ```
-
-The expected configuration is two running application replicas, one running database replica, and a database bind mount backed by the DigitalOcean volume.
-
 
 ### 7.5 HTTPS Configuration
 
@@ -729,8 +682,9 @@ On November 27, 2026, we inspected the deployed cloud environment and confirmed 
 | HTTP redirection | 308 Permanent Redirect |
 | HTTPS certificate | Valid at the time of inspection |
 | Certificate renewal | Renewal timer scheduled |
+| Certificate renewal dry run | Successful |
 
-These checks confirm the deployment configuration and its operational status at the time of inspection. They do not by themselves establish performance, full fault tolerance, or successful certificate renewal.
+On November 29, 2026 (UTC), the certificate renewal dry run succeeded. The automatic renewal timer is active, but production certificate renewal has not yet been verified.
 
 ### 7.7 Deployment Credentials
 
@@ -738,20 +692,96 @@ Sensitive deployment credentials are not included in the public source code.
 
 Local development uses environment variables, while the cloud deployment uses Docker Swarm Secrets.
 
-The credentials required for grading will be provided separately to the teaching assistant according to the course submission instructions.
+Credentials sent to TA.
 
 ## 8. Deployment Information
 
-The application is deployed on DigitalOcean using a two-node Docker Swarm cluster.
+- Live Application: https://143.110.209.50
+- Admin Dashboard: https://143.110.209.50/admin
+- Application Health: https://143.110.209.50/health
+- Database Health: https://143.110.209.50/db-health
 
-- Live Application: [https://143.110.209.50](https://143.110.209.50)
-- Admin Dashboard: [https://143.110.209.50/admin](https://143.110.209.50/admin)
-- Application Health: [https://143.110.209.50/health](https://143.110.209.50/health)
-- Database Health: [https://143.110.209.50/db-health](https://143.110.209.50/db-health)
-
-The deployment runs two application replicas and one PostgreSQL replica across a manager and a worker node. PostgreSQL data is stored on a 10 GB DigitalOcean Block Storage Volume attached to the manager node.
-
-Public traffic is served through Nginx over HTTPS. The credentials required for testing the application and administrator features are provided separately according to the course submission instructions.
+The application is deployed on DigitalOcean using Docker Swarm and Nginx with HTTPS.
 
 The deployment will remain online throughout the grading period.
 
+## 10. Individual Contributions
+
+Our original plan was for Molin to focus on the backend and database, and for Jason to focus on the frontend and deployment. During development, Molin also worked on monitoring and the final report.
+
+### Molin Li (MolinLi424)
+
+- Set up the PostgreSQL database and implemented the player registration API (PR #3 and #4).
+- Developed the ranked matchmaking functionality and queue management logic (PR #8).
+- Implemented doubles score submission, confirmation workflow, and score correction functionality (PR #12).
+- Developed the match history feature to display completed matches and player rating changes (commit 4b6422c).
+- Integrated the DigitalOcean Monitoring API into the application and added resource usage metrics and real-time queue length monitoring to the admin dashboard (PR #23).
+- Corrected the Docker Swarm monitoring secret configuration and improved code documentation (PR #24).
+- Prepared the main sections of the final report, including technical architecture, application features, user instructions, development procedures, and cloud deployment documentation (PR #25).
+- Participated in system integration, deployment verification, and technical demonstration preparation.
+
+### Jason Wei (Jassoonk)
+
+- Set up the initial project, created the first frontend page, and tested GitHub branch protection rules (commit b8a3d1c and PRs #1 and #2).
+- Implemented the player registration interface, starting rank selection, and player sign-in functionality (PR #5 and #7).
+- Developed the admin dashboard, application and database health checks, and player rating management features (PR #9 and #13).
+- Improved polling frequency, implemented lobby invite code verification, and contributed to code documentation (PR #10 and #11).
+- Improved the score submission interface and overall user experience (PR #15).
+- Added current match and score submission information to the admin dashboard (PR #16).
+- Adapted administrator authentication for a multi-replica environment and moved sensitive configuration outside the application source code (PR #17).
+- Integrated the match history page into the main user interface (PR #19).
+- Configured Nginx reverse proxy, HTTPS, and certificate management using Certbot (PR #20 and #21).
+- Implemented the two-node Docker Swarm deployment with application replication, persistent storage, and file-based Docker Secrets (PR #22).
+
+### Shared Contributions
+
+Both team members contributed to project planning, frontend-backend integration, technical discussions, debugging, code reviews, testing, and presentation preparation.
+
+The team worked through GitHub branches and pull requests to integrate individual contributions into the main branch.
+
+## 11. Lessons Learned and Concluding Remarks
+
+### Lessons Learned
+
+#### Local Development and Cloud Deployment
+
+We started with Docker Compose because it was similar to what we had used in the course assignments. Moving the application to Docker Swarm introduced additional requirements, including node configuration, service placement, shared database access, and secret management.
+
+We also learned the difference between storing data inside a container and storing it on a separate volume. Our local database uses a Docker named volume, while the deployed database uses a 10 GB DigitalOcean volume mounted on the manager node.
+
+#### Real-Time Updates
+
+Our original plan was to use Socket.IO for real-time communication. During development, we switched to HTTP polling to simplify communication between the frontend and multiple backend replicas.
+
+We changed the lobby refresh interval from 10 seconds to 2 seconds to make the interface more responsive. However, we kept the monitoring refresh interval at 60 seconds because resource metrics do not need to be requested as frequently as matchmaking information.
+
+#### Docker Secrets and Monitoring
+
+One issue we encountered was the configuration of the DigitalOcean API token. The application service needed access to the token because monitoring.js sends requests to the DigitalOcean API. The database service did not need it.
+
+We corrected the secret configuration in stack.yaml and redeployed the services. This helped us understand that Docker Secrets are assigned to individual services rather than automatically shared across all containers.
+
+We also learned that separate application and database health checks are useful because the application server can still respond even when its database connection is unavailable.
+
+#### System Maintenance and Collaboration
+
+While checking our deployment, we used docker node ls and docker service ps to confirm that both nodes were active and that the application replicas were running on different nodes.
+
+We also checked the HTTPS certificate and its renewal timer. This showed us that keeping a deployed application running involves more than starting containers.
+
+Throughout the project, we used separate GitHub branches and pull requests to combine our work. Branch protection required another team member to review changes before they could be merged into main.
+
+### Limitations
+
+- PostgreSQL runs on a single node, so database failure can affect the entire application.
+- The fixed rating difference of 50 may increase matchmaking waiting times.
+- HTTP polling generates repeated requests even when no information has changed.
+- The shared database lock may become a bottleneck with a much larger number of users.
+- The monitoring code uses hardcoded Droplet IDs.
+- The application has not undergone extensive load testing or a full security audit.
+
+### Concluding Remarks
+
+We built a ranked badminton matchmaking application using the cloud computing concepts learned in ECE1779.
+
+Future improvements would focus on matchmaking waiting times, database availability, and deployment configuration.
