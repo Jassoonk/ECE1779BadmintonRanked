@@ -288,7 +288,7 @@ Create a `.env` file in the repository root using your own administrator passwor
 
 ```dotenv
 ADMIN_PASSWORD=your-admin-password
-INITIAL_INVITE_CODE=123456
+INITIAL_INVITE_CODE=your-preset-invite-code
 ```
 
 The DigitalOcean API token is optional for local development. It is required only when retrieving DigitalOcean monitoring metrics.
