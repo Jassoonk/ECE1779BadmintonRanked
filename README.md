@@ -164,7 +164,7 @@ The dashboard requests resource metrics every 60 seconds and refreshes queue len
 
 We replaced the proposed WebSocket implementation with HTTP polling.
 
-The frontend sends a presence heartbeat and requests the latest lobby state every two seconds. The backend queries PostgreSQL and returns the current invitations, queue, and match information.
+The frontend sends a presence heartbeat and requests the latest lobby state every two seconds when no user action is in progress. The backend queries PostgreSQL and returns the current invitations, queue, and match information.
 
 The frontend updates the interface without a page refresh, prevents overlapping polling requests, and preserves score input. When a match is completed, the player's rating and leaderboard are refreshed automatically.
 
@@ -679,8 +679,6 @@ Sensitive deployment credentials are not included in the public source code.
 Local development uses environment variables, while the cloud deployment uses Docker Swarm Secrets.
 
 The credentials required for grading will be provided separately to the teaching assistant according to the course submission instructions.
-
-## 8. Deployment Information
 
 ## 8. Deployment Information
 
