@@ -7,7 +7,7 @@ Badminton Ranked is a cloud-based web application for doubles matchmaking, score
 | Name | Student Number | Email |
 |---|---|---|
 | Molin Li | 1013212060 | molin.li@mail.utoronto.ca |
-| Jason Wei | TBD | TBD |
+| Jason Wei | 1007064588 | qiancan.wei@mail.utoronto.ca |
 
 ## 2. Motivation
 
@@ -192,9 +192,7 @@ Application logs and error messages provide additional information for troublesh
 
 #### Real-Time Functionality
 
-Instead of the WebSocket-based communication proposed initially, the final application uses HTTP polling to provide near-real-time updates.
-
-The player interface sends requests every two seconds when no user action is in progress. A presence heartbeat updates the player's online status, followed by a request for the latest invitation, queue, and match state.
+The final application uses HTTP polling to provide near-real-time updates. The player interface sends requests every two seconds when no user action is in progress. A presence heartbeat updates the player's online status, followed by a request for the latest invitation, queue, and match state.
 
 The backend queries PostgreSQL and returns the current information. The frontend updates the relevant page elements without requiring a manual refresh.
 
@@ -311,11 +309,9 @@ Cloud deployment additionally requires two DigitalOcean Droplets, Docker Swarm, 
 Clone this repository and navigate to its root directory.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Jassoonk/ECE1779BadmintonRanked.git
 cd ECE1779BadmintonRanked
 ```
-
-Replace `<repository-url>` with the GitHub repository URL.
 
 #### Configure Environment Variables
 
@@ -323,7 +319,7 @@ Create a `.env` file in the repository root using your own administrator passwor
 
 ```dotenv
 ADMIN_PASSWORD=your-admin-password
-INITIAL_INVITE_CODE=123456
+INITIAL_INVITE_CODE=your-invite-code
 ```
 
 The DigitalOcean API token is optional for local development. It is required only when retrieving DigitalOcean monitoring metrics.
@@ -660,86 +656,6 @@ systemctl list-timers --all '*certbot*'
 
 Open `https://YOUR_DROPLET_IP` using your public IP.
 
-### 7.6 Verification and Troubleshooting
-
-#### Check Service Status
-
-```bash
-docker node ls
-docker service ls
-docker service ps badminton_ranked_app
-docker service ps badminton_ranked_db
-```
-
-#### Check Application and Database Logs
-
-```bash
-docker service logs --tail 50 badminton_ranked_app
-docker service logs --tail 50 badminton_ranked_db
-```
-
-#### Verify Nginx and HTTPS
-
-```bash
-sudo nginx -t
-systemctl is-active nginx
-```
-
-Check the application and database health endpoints:
-
-```bash
-curl https://YOUR_DROPLET_IP/health
-curl https://YOUR_DROPLET_IP/db-health
-```
-
-Check HTTP redirection:
-
-```bash
-curl -I http://YOUR_DROPLET_IP
-```
-
-The HTTP endpoint should return a 308 Permanent Redirect to HTTPS.
-
-#### Check Certificate Renewal
-
-```bash
-sudo /snap/bin/certbot certificates
-systemctl list-timers --all '*certbot*'
-```
-
-The HTTPS certificate must remain valid throughout the grading period.
-
-#### Deployment Verification Results
-
-On November 27, 2026, we inspected the deployed cloud environment and confirmed the following:
-
-| Verification | Observed Result |
-|---|---|
-| Swarm cluster | Both nodes were Ready and Active |
-| Application replication | 2/2 replicas running |
-| Database service | 1/1 replica running |
-| Application placement | One replica on each node |
-| Database placement | Running on badminton-manager |
-| Persistent storage | 10 GB ext4 volume mounted |
-| Docker Secrets | All four required secrets present |
-| Nginx configuration | Configuration test successful |
-| Nginx service | Active |
-| Application health | Status OK |
-| Database health | Status OK |
-| HTTP redirection | 308 Permanent Redirect |
-| HTTPS certificate | Valid at the time of inspection |
-| Certificate renewal | Renewal timer scheduled |
-
-These checks confirm the deployment configuration and its operational status at the time of inspection. They do not by themselves establish performance, full fault tolerance, or successful certificate renewal.
-
-### 7.7 Deployment Credentials
-
-Sensitive deployment credentials are not included in the public source code.
-
-Local development uses environment variables, while the cloud deployment uses Docker Swarm Secrets.
-
-The credentials required for grading will be provided separately to the teaching assistant according to the course submission instructions.
-
 ## 8. Deployment Information
 
 The application is deployed on DigitalOcean using a two-node Docker Swarm cluster.
@@ -749,9 +665,23 @@ The application is deployed on DigitalOcean using a two-node Docker Swarm cluste
 - Application Health: [https://143.110.209.50/health](https://143.110.209.50/health)
 - Database Health: [https://143.110.209.50/db-health](https://143.110.209.50/db-health)
 
-The deployment runs two application replicas and one PostgreSQL replica across a manager and a worker node. PostgreSQL data is stored on a 10 GB DigitalOcean Block Storage Volume attached to the manager node.
+The deployment runs two application replicas and one PostgreSQL replica across a manager and a worker node. PostgreSQL data is stored on a 10 GB DigitalOcean Block Storage Volume attached to the manager node. Public traffic is served through Nginx over HTTPS. 
+The credentials required for testing the currently deployed application and administrator features are:
+Admin password: 000000
+Invite code: 000000
 
-Public traffic is served through Nginx over HTTPS. The credentials required for testing the application and administrator features are provided separately according to the course submission instructions.
+To test all features of our application:
+1. Register using some pseudo information
+2. Sign in with the same email and password registered
+3. Enter Game Invite Code of: 000000
+4. To test queuing, invite, matchmaking, MMR update, and some other features, please repeat step 1 to 3 with three other cookie sessions. (Use other devices/browsers/incognito mode to sign in to 3 other registered accounts)
 
-The deployment will remain online throughout the grading period.
+## 9. AI Assistance & Verification
 
+To do
+## 10. Individual Contributions
+
+To do
+## 11. Lessons Learned and Concluding Remarks
+
+To do
