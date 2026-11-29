@@ -7,7 +7,7 @@ Badminton Ranked is a cloud-based web application for doubles matchmaking, score
 | Name | Student Number | Email |
 |---|---|---|
 | Molin Li | 1013212060 | molin.li@mail.utoronto.ca |
-| Jason Wei | TBD | TBD |
+| Jason Wei | 1007064588 | qiancan.wei@mail.utoronto.ca |
 
 ## 2. Motivation
 
@@ -229,6 +229,19 @@ Player ratings are updated only after the result is confirmed.
 The leaderboard and the player's rating update after match completion.
 
 Click Match History to view the 10 most recent completed matches and rating changes.
+
+#### Testing with Multiple Players
+
+To test the complete matchmaking workflow:
+
+1. Register four test player accounts with similar starting ratings.
+2. Sign in to each account using a separate browser session.
+3. Verify the lobby invite code for all four players.
+4. Join the solo or duo queue to create a doubles match.
+5. Submit a score and confirm it using an opposing player's account.
+6. Check the updated ratings, leaderboard, and match history.
+
+Separate devices, browsers, browser profiles, or private browsing sessions can be used to maintain independent player sessions.
 
 ### 6.2 Administrator Guide
 
