@@ -11,11 +11,11 @@ Badminton Ranked is a cloud-based web application for doubles matchmaking, score
 
 ## 2. Motivation
 
-Our project was inspired by a weekly badminton drop-in group where players usually form teams based on who is available. Without a regular organizer, random pairings often lead to uneven matches, making games less competitive and enjoyable. Players also have no consistent way to record match results or track their improvement over time.
+Jason regularly participates in a weekly badminton drop-in group. Players usually form teams based on who is available, which often leads to matches with large skill differences. There is also no consistent way to record match results or track individual improvement.
 
-We wanted to bring the ranked matchmaking experience of competitive multiplayer video games into recreational badminton. By using player ratings and automatic matchmaking, our application helps members find more balanced doubles games while maintaining the flexibility of drop-in sessions.
+Since both of us enjoy competitive multiplayer games, we wanted to introduce a similar ranked matchmaking system to badminton. Players could find more balanced matches, receive ratings based on their results, and track their progress without needing someone to organize every game.
 
-The shared matchmaking queue, match records, and player ratings also make this project a suitable application for exploring cloud computing, persistent storage, orchestration, and concurrent user interactions.
+We chose this project because it addresses a problem we encountered in real life and allows us to apply the cloud computing concepts learned in ECE1779.
 
 ## 3. Objectives
 
@@ -108,7 +108,7 @@ R_new = R_old + 32(S - E)
 
 Here, S is 1 for a win and 0 for a loss. The updated rating is rounded to an integer and cannot fall below zero.
 
-Ratings are updated only after score confirmation. The leaderboard displays players in descending order of their current ratings.
+Match-based rating updates occur only after score confirmation. Administrators can also manually adjust player ratings through the admin dashboard. The leaderboard displays players in descending order of their current ratings.
 
 #### Match History
 
@@ -246,7 +246,7 @@ These measures provide basic security for the intended small-group application, 
 Players can choose between two queue modes:
 
 - Solo Queue: Join individually and wait for the system to match you with three other players.
-- Duo Queue: Select an online teammate and send an invitation. Once the teammate accepts, both players enter the queue together.
+- Duo Queue: Select an online teammate and send an invitation. Once the teammate accepts, both players enter the queue together. To test matchmaking, use four registered player accounts in separate browser sessions.
 
 Players can click Cancel Queue to leave the queue before a match is created.
 
@@ -311,11 +311,9 @@ Cloud deployment additionally requires two DigitalOcean Droplets, Docker Swarm, 
 Clone this repository and navigate to its root directory.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Jassoonk/ECE1779BadmintonRanked.git
 cd ECE1779BadmintonRanked
 ```
-
-Replace `<repository-url>` with the GitHub repository URL.
 
 #### Configure Environment Variables
 
@@ -508,7 +506,15 @@ The database service bind-mounts this directory to /var/lib/postgresql/data insi
 
 The volume should remain mounted across host restarts.
 
-#### Step 4: Prepare the Application Image
+#### Step 4: Configure Monitoring
+
+The monitoring backend retrieves metrics for the manager and worker Droplets using their DigitalOcean Droplet IDs.
+
+For a new deployment, update the two Droplet IDs in the /admin/monitoring route in app.js before building the application image on both nodes.
+
+DigitalOcean Monitoring must be enabled on both Droplets, and the API token must have the required monitoring permissions.
+
+#### Step 5: Prepare the Application Image
 
 Clone the repository on both nodes and ensure that both use the same source code revision.
 
@@ -526,7 +532,7 @@ docker image ls badminton-ranked
 
 For this small two-node cluster, the application image can be built locally on both nodes without requiring a separate container registry.
 
-#### Step 5: Create Docker Secrets
+#### Step 6: Create Docker Secrets
 
 The Swarm deployment requires four external secrets:
 
@@ -557,14 +563,6 @@ docker secret ls
 ```
 
 These commands are intended for a new deployment. Existing secrets do not need to be recreated.
-
-#### Step 6: Configure Monitoring
-
-The monitoring backend retrieves metrics for the manager and worker Droplets using their DigitalOcean Droplet IDs.
-
-For a new deployment, update the two Droplet IDs in the /admin/monitoring route in app.js before building the application image on both nodes.
-
-DigitalOcean Monitoring must be enabled on both Droplets, and the API token must have the required monitoring permissions.
 
 #### Step 7: Deploy the Stack
 
@@ -749,7 +747,11 @@ The application is deployed on DigitalOcean using a two-node Docker Swarm cluste
 - Application Health: [https://143.110.209.50/health](https://143.110.209.50/health)
 - Database Health: [https://143.110.209.50/db-health](https://143.110.209.50/db-health)
 
+The deployment runs two application replicas and one PostgreSQL replica across a manager and a worker node. PostgreSQL data is stored on a 10 GB DigitalOcean Block Storage Volume attached to the manager node.
 
+Public traffic is served through Nginx over HTTPS. The credentials required for testing the application and administrator features are provided separately according to the course submission instructions.
+
+The deployment will remain online throughout the grading period.
 
 ## 10. Individual Contributions
 
@@ -791,69 +793,49 @@ The team worked through GitHub branches and pull requests to integrate individua
 
 The individual contributions listed above are supported by the repository's commit history and pull requests.
 
-The deployment runs two application replicas and one PostgreSQL replica across a manager and a worker node. PostgreSQL data is stored on a 10 GB DigitalOcean Block Storage Volume attached to the manager node.
-
-Public traffic is served through Nginx over HTTPS. The credentials required for testing the application and administrator features are provided separately according to the course submission instructions.
-
-The deployment will remain online throughout the grading period.
-
 ## 11. Lessons Learned and Concluding Remarks
 
 ### Lessons Learned
 
-#### Containerization and Persistent Storage
+#### Local Development and Cloud Deployment
 
-Through this project, we gained practical experience with Docker and Docker Compose. We learned how to package an application and its dependencies into a consistent environment and manage multiple services together.
+We started with Docker Compose because it was similar to what we had used in the course assignments. Moving the application to Docker Swarm introduced additional requirements, including node configuration, service placement, shared database access, and secret management.
 
-We also learned that containers and persistent storage have different lifecycles. Using a Docker named volume locally and DigitalOcean Block Storage in the cloud allows PostgreSQL data to remain independent of the database container.
+We also learned the difference between storing data inside a container and storing it on a separate volume. Our local database uses a Docker named volume, while the deployed database uses a 10 GB DigitalOcean volume mounted on the manager node.
 
-#### Distributed Systems and Orchestration
+#### Real-Time Updates
 
-Deploying the application using Docker Swarm helped us understand service replication, load balancing, placement constraints, and container recovery.
+Our original plan was to use Socket.IO for real-time communication. During development, we switched to HTTP polling to simplify communication between the frontend and multiple backend replicas.
 
-We learned that running multiple application replicas requires careful management of shared state. Storing user sessions, queue information, and match records in PostgreSQL allows different replicas to handle requests consistently.
+We changed the lobby refresh interval from 10 seconds to 2 seconds to make the interface more responsive. However, we kept the monitoring refresh interval at 60 seconds because resource metrics do not need to be requested as frequently as matchmaking information.
 
-Database transactions, advisory locks, and database constraints also helped us understand how concurrent requests can affect data consistency.
+#### Docker Secrets and Monitoring
 
-#### Technical Trade-offs
+One issue we encountered was the configuration of the DigitalOcean API token. The application service needed access to the token because monitoring.js sends requests to the DigitalOcean API. The database service did not need it.
 
-Our original proposal included WebSockets for real-time communication. During development, we chose HTTP polling instead because it was simpler to implement and sufficient for the expected number of users.
+We corrected the secret configuration in stack.yaml and redeployed the services. This helped us understand that Docker Secrets are assigned to individual services rather than automatically shared across all containers.
 
-This decision helped us understand that a more complex technology is not always a better solution. Technical decisions should consider application requirements, development time, scalability, and maintenance costs.
+We also learned that separate application and database health checks are useful because the application server can still respond even when its database connection is unavailable.
 
-#### Security and Secret Management
+#### System Maintenance and Collaboration
 
-We gained experience with password hashing, session-based authentication, authorization middleware, HTTPS, and Docker Swarm Secrets.
+While checking our deployment, we used docker node ls and docker service ps to confirm that both nodes were active and that the application replicas were running on different nodes.
 
-We also learned the importance of granting credentials only to the services that require them. For example, the DigitalOcean API token is provided to the application service rather than the database service because the backend is responsible for retrieving monitoring data.
+We also checked the HTTPS certificate and its renewal timer. This showed us that keeping a deployed application running involves more than starting containers.
 
-#### Monitoring and Troubleshooting
+Throughout the project, we used separate GitHub branches and pull requests to combine our work. Branch protection required another team member to review changes before they could be merged into main.
 
-Integrating DigitalOcean resource metrics and separate application and database health endpoints helped us understand how monitoring supports system maintenance and troubleshooting.
+### Limitations
 
-We learned that a running container does not necessarily mean that every application function is working correctly. Configuration inspection, logs, health checks, and functional testing provide different types of evidence about system behavior.
-
-#### Team Collaboration
-
-Working with GitHub branches, pull requests, and code reviews helped us coordinate development and integrate individual contributions. Separating features into different branches reduced the risk of interfering with each other's work.
-
-### Limitations and Future Improvements
-
-Although the application implements the main features required for our intended badminton group, several limitations remain:
-
-- The single PostgreSQL instance remains a potential single point of failure.
-- HTTP polling introduces repeated requests and a short delay in receiving updates.
-- The fixed matchmaking rating threshold may result in longer waiting times when few players are available.
-- The shared database advisory lock simplifies concurrency control but may limit scalability under heavier workloads.
-- The monitoring configuration currently uses hardcoded Droplet IDs, which must be updated when deploying to a different environment.
-- Further load testing and security testing would be necessary before using the application on a larger scale.
-
-Future improvements could include adaptive matchmaking thresholds, more flexible monitoring configuration, improved database availability, and more efficient real-time communication.
+- PostgreSQL runs on a single node, so database failure can affect the entire application.
+- The fixed rating difference of 50 may increase matchmaking waiting times.
+- HTTP polling generates repeated requests even when no information has changed.
+- The shared database lock may become a bottleneck with a much larger number of users.
+- The monitoring code uses hardcoded Droplet IDs.
+- The application has not undergone extensive load testing or a full security audit.
 
 ### Concluding Remarks
 
-Badminton Ranked brings the ranked matchmaking experience of multiplayer video games into a weekly recreational badminton group. The application integrates player authentication, doubles matchmaking, score confirmation, player ratings, and administrative tools within a cloud-based system.
+We built a working badminton matchmaking application for a small weekly group. The project allowed us to apply the Docker, PostgreSQL, orchestration, monitoring, and networking concepts learned in ECE1779 to an application with multiple users and shared state.
 
-By implementing containerization, persistent storage, orchestration, monitoring, real-time updates, and security enhancements, we gained practical experience applying the cloud computing concepts introduced in ECE1779.
-
-The project demonstrates how a relatively simple application can use cloud technologies to address a real-world problem while balancing functionality, reliability, security, and development complexity.
+Our main priority was to complete the matchmaking and score confirmation workflow while meeting the cloud computing requirements. If we continue developing this application, we would focus on improving matchmaking waiting times, database availability, and deployment configuration.
